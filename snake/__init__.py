@@ -1,0 +1,3 @@
+"""
+Snake RL experiment package.
+"""
