@@ -31,7 +31,7 @@ A small network (11 → 256 → 256 → 3) guesses how much future reward each m
 After each move, the guess is pulled towards a better one, using the **Bellman equation**:
 
 $$
-Q_{\text{new}}(s, a) = r + \gamma \, \max_{a'} Q(s', a')
+Q_{\text{new}}(s, a) = r + \gamma \max_{a'} Q(s', a')
 $$
 
 In words: *the reward I just got, plus the best I expect from here on.*
