@@ -1,83 +1,63 @@
-## Snake DQN Experiment
+# How the snake learns
 
-This folder contains a **vanilla DQN agent** that learns to play a simple Snake game. The goal of the broader project is to run **RL experiments across different domains** (games and later real‑world‑style tasks); Snake is the first testbed where we got the full loop working end‑to‑end.
+A DQN (Deep Q-Network) agent that learns Snake on a 20 × 20 board.
 
-### Environment
+## What it sees
 
-- **Grid**: \(20 \times 20\) board (`GRID = 20` in `envs/snake_env.py`).
-- **State**: the environment exposes an **11‑dimensional feature vector**:
-  - 3 bits of **danger information**:
-    - danger straight ahead
-    - danger to the right
-    - danger to the left  
-    (each is 1 if the next cell in that direction would be wall or snake body, else 0)
-  - 4 bits encoding the **current movement direction** (one‑hot over up, right, down, left).
-  - 4 bits encoding the **food position relative to the head**:
-    - food above / below the head
-    - food left / right of the head.
-- **Actions**:
-  - `0` – go straight,
-  - `1` – turn right,
-  - `2` – turn left.
-- **Rewards**:
-  - `+1` for eating food,
-  - `0` for a normal move,
-  - `-1` when the snake dies (collision with wall or its own body).
+Not the whole board, only 11 numbers, each 0 or 1:
 
-### DQN and Bellman update
+| Numbers | Meaning |
+|---|---|
+| 3 | is there danger straight ahead, to the right, to the left? |
+| 4 | which way am I moving? |
+| 4 | is the food above, below, left or right of my head? |
 
-The DQN agent in `agents/dqn/agent.py` uses:
+## What it can do
 
-- **Q‑network** (`q_network.py`): a small MLP
-  - Input size = 11 (state features)
-  - Hidden layers: 256 → 256 with ReLU
-  - Output size = 3 (Q‑values for the 3 actions).
-- **Replay buffer** (`replay_buffer.py`) to sample batches of past transitions.
-- **Target network**: a copy of the online Q‑network, updated every fixed number of steps.
+Go straight, turn right, or turn left.
 
-For each sampled transition \((s, a, r, s', \text{done})\), we compute targets using the **Bellman equation**:
+## What it is rewarded for
 
-\[
-Q_{\text{target}}(s, a) = r + \gamma \cdot \max_{a'} Q_{\text{target\_net}}(s', a') \cdot (1 - \text{done})
-\]
+| Event | Reward |
+|---|---|
+| eats food | +1 |
+| hits a wall or itself | -1 |
+| anything else | 0 |
 
-where:
+## How it learns
 
-- \(\gamma = 0.99\) is the discount factor,
-- `done` is 1 if the episode ended at \(s'\); in that case the future term is zeroed out.
+A small network (11 → 256 → 256 → 3) guesses how much future reward each move will bring. That guess is called $Q(s, a)$: the value of move $a$ in situation $s$.
 
-The online network predicts \(Q_{\text{online}}(s, a)\), and we minimize **MSE loss** between `current_q` and `target_q`.
+After each move, the guess is pulled towards a better one, using the **Bellman equation**:
 
-### Training loop
+$$
+Q_{\text{new}}(s, a) = r + \gamma \, \max_{a'} Q(s', a')
+$$
 
-Training is implemented in `agents/dqn/train.py`:
+In words: *the reward I just got, plus the best I expect from here on.*
 
-- Run for a fixed number of **episodes**.
-- At each step:
-  - select an action with **epsilon‑greedy** exploration:
-    - with probability \(\epsilon\), take a random action;
-    - otherwise, take `argmax_a Q_online(s, a)`.
-  - step the environment to get \((s', r, \text{done})\),
-  - store the transition in the replay buffer,
-  - sample a mini‑batch once the buffer is big enough and perform a DQN update.
-- \(\epsilon\) decays over time from 1.0 down to a small floor (e.g. 0.01), so training starts very exploratory and gradually becomes more exploitative.
-- Every `target_update_freq` steps, the target network is synced with the online network.
+- $r$ is the reward, and $s'$ is the situation after the move.
+- $\gamma = 0.99$ makes later rewards count a little less.
+- If the snake died, there is no future, so the second part is zero.
 
-At the end of training we save the learned weights to a `.pth` file (see `train.py`). You can place your best checkpoint under `snake/weights/` (e.g. `dqn_ep1000.pth`) to keep results organized.
+Three tricks keep this stable:
 
-### Playing with the trained agent
+- **Replay buffer:** learn from a random mix of old moves, not only the latest one.
+- **Target network:** a copy of the network makes the $Q(s', a')$ guess. It is updated every 100 steps, so the goal doesn't move all the time.
+- **Exploration:** the snake starts with random moves only. The share of random moves (epsilon) falls to 1% after about 900 learning steps.
 
-`agents/dqn/play.py` loads a trained checkpoint and runs a live Snake game using **pygame**:
+## What it can't do
 
-- The agent uses the current state from `SnakeEnv`,
-- passes it through the trained Q‑network,
-- picks the action with the highest Q‑value,
-- and renders the snake, food, and score in a small window.
+The snake only sees one cell ahead, so it can't tell when it is about to trap itself. In 200 test games, **every single one** ended with no safe move left: 186 times it hit its own body and 14 times a wall. It never died from a simple mistake. Seeing more of the board is the clear next step.
 
-Visual artifact:
+## Commands
 
-- **GIF demo** (quick preview):  
-  ![Snake DQN Demo](assets/demo.gif)
+Run these from the main folder of the repo:
 
-This setup gives you a clean, reproducible RL experiment for Snake, and a template for future experiments in other domains.
-
+```bash
+python -m snake.agents.dqn.play --fps 25
+python -m snake.agents.dqn.evaluate --games 500
+python -m snake.agents.dqn.train --episodes 500 --seed 1   # saves snake/weights/my_snake.pth
+python -m snake.agents.dqn.play --weights snake/weights/my_snake.pth
+python -m snake.make_gif
+```

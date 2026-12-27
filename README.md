@@ -1,26 +1,39 @@
-## RL Experiments – Overview
+# Reward Is All You Need
 
-This repo is a playground for **reinforcement learning experiments** across different domains — starting from classic games and later extending to more real‑world use cases.
+What can an agent learn from nothing but a reward? This repo is a set of small reinforcement learning experiments, written from scratch in PyTorch and short enough to read in one sitting.
 
-The first experiment is a **DQN agent that learns to play Snake** using a compact hand‑crafted state representation and the Bellman equation for value updates.
+## Snake
 
-- **Current experiments**
-  - `snake/` – DQN on a simple 2D Snake environment
+![Left: random moves die quickly. Right: the trained agent eats 68 pieces of food in one game](snake/assets/demo.gif)
 
-Once more projects are added (e.g. CartPole, Pong, real‑world tasks), each will live in its own top‑level folder similar to `snake/` with its own `README.md`, environment, agents, and assets.
+Nobody tells the snake the rules. It gets **+1** for eating, **-1** for dying, and works out the rest.
 
-### Snake experiment
+| Player | Average score | Median | Best | Worst |
+|---|---|---|---|---|
+| **Trained agent** | **28.7** | 29 | 58 | 5 |
+| Random moves | 0.16 | 0 | 2 | 0 |
 
-The Snake experiment lives in `snake/` and contains:
+*200 games each. Score is the food eaten. The game in the GIF is a strong one (68), picked from 40 recorded games.*
 
-- **`envs/snake_env.py`** – grid‑world Snake environment
-- **`agents/dqn/`** – DQN agent, Q‑network, replay buffer, training and play scripts
-- **`weights/`** – location for trained models (e.g. `dqn_ep1000.pth`)
-- **`assets/`** – visual artifacts (gifs) of the trained agent
+## Run it
 
-Visual demo:
+```bash
+git clone https://github.com/Aditya2755/reward-is-all-you-need.git
+cd reward-is-all-you-need
+pip install -r requirements.txt
 
-![Snake DQN Demo](snake/assets/demo.gif)
+python -m snake.agents.dqn.play       # watch the trained agent
+python -m snake.agents.dqn.evaluate   # get the scores in the table
+python -m snake.agents.dqn.train      # train your own from zero
+```
 
-For detailed explanation of the environment, state space, Bellman update, and training procedure, see `snake/README.md`.
+## What's inside
 
+| File | What it does |
+|---|---|
+| [`snake/envs/snake_env.py`](snake/envs/snake_env.py) | the game: what the snake sees, its moves and its reward |
+| [`snake/agents/dqn/agent.py`](snake/agents/dqn/agent.py) | the DQN agent and its learning step |
+| [`snake/agents/dqn/train.py`](snake/agents/dqn/train.py) | the training loop |
+| [`snake/README.md`](snake/README.md) | how it works, step by step |
+
+More experiments will get their own folder next to `snake/`.
