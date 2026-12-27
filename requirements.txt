@@ -1,0 +1,4 @@
+numpy
+torch
+pygame      # only for play.py
+pillow      # only for make_gif.py

@@ -79,19 +79,3 @@ class SnakeEnv:
         ]
 
         return np.array(state,dtype=np.float32)
-
-
-
-
-env = SnakeEnv()
-state = env.reset()
-score = 0 
-
-while True:
-    action = np.random.randint(3)
-    state,reward,done = env.step(action)
-    score += reward 
-
-    if done:
-        print(f"Score:{score}")
-        break

@@ -40,7 +40,7 @@ class DQNAgent:
 
     def act(self,state):
         if np.random.rand()<self.epsilon:
-            return np. random.randint(self.action_size)
+            return np.random.randint(self.action_size)
 
         state_t = torch.FloatTensor(state).unsqueeze(0).to(self.device)
 
@@ -49,7 +49,7 @@ class DQNAgent:
         return q_values.argmax().item() # best action 
 
 
-    def remeber(self,state,action,reward,next_state,done):
+    def remember(self,state,action,reward,next_state,done):
         self.memory.push(state,action,reward,next_state,done)
 
     def train_step(self):
@@ -99,8 +99,3 @@ class DQNAgent:
 
         if self.steps % self.target_update_freq ==0:
             self.target_net.load_state_dict(self.online_net.state_dict())
-
-
-
-
-

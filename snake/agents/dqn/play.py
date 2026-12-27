@@ -1,63 +1,49 @@
-import os
-import torch
+"""Watch the trained agent play live:  python -m snake.agents.dqn.play"""
+import argparse
+from pathlib import Path
+
 import pygame
-from snake.envs.snake_env import SnakeEnv
-from snake.agents.dqn.q_network import QNetwork
 
-CELL = 20
-GRID = 20
-BLACK  = (0, 0, 0)
-WHITE  = (255, 255, 255)
-GREEN  = (0, 200, 0)
-RED    = (200, 0, 0)
-GRAY   = (40, 40, 40)
+from snake.agents.dqn.evaluate import DEFAULT, load_policy
+from snake.envs.snake_env import GRID, SnakeEnv
 
-# load trained network
-env = SnakeEnv()
-net = QNetwork()
+CELL = 24
+BACK, HEAD, BODY, FOOD, TEXT = (13, 17, 23), (240, 246, 252), (46, 160, 67), (248, 81, 73), (139, 148, 158)
 
-weights_path = os.path.join(os.path.dirname(__file__), "..", "..", "weights", "dqn_ep1000.pth")
-net.load_state_dict(torch.load(weights_path, map_location="cpu"))
-net.eval()
 
-pygame.init()
-screen = pygame.display.set_mode((GRID * CELL, GRID * CELL + 40))
-pygame.display.set_caption("Snake DQN - Live")
-clock  = pygame.time.Clock()
-font   = pygame.font.SysFont("monospace", 16)
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--weights", type=Path, default=DEFAULT)
+    p.add_argument("--fps", type=int, default=15)
+    args = p.parse_args()
 
-state = env.reset()
-score = 0
+    policy, env = load_policy(args.weights), SnakeEnv()
+    state, score, best = env.reset(), 0, 0
 
-while True:
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            pygame.quit()
-            exit()
+    pygame.init()
+    screen = pygame.display.set_mode((GRID * CELL, GRID * CELL + 40))
+    pygame.display.set_caption("Snake DQN")
+    clock, font = pygame.time.Clock(), pygame.font.SysFont("monospace", 18)
 
-    state_t = torch.FloatTensor(state).unsqueeze(0)
-    with torch.no_grad():
-        action = net(state_t).argmax().item()
+    while not any(e.type == pygame.QUIT for e in pygame.event.get()):
+        state, reward, done = env.step(policy(state))
+        if done:
+            print(f"game over, score {score}")
+            state, score = env.reset(), 0
+        else:
+            score += reward
+            best = max(best, score)
 
-    state, reward, done = env.step(action)
-    score += reward
+        screen.fill(BACK)
+        for i, (r, c) in enumerate(env.snake):
+            pygame.draw.rect(screen, BODY if i else HEAD, (c * CELL, r * CELL, CELL - 2, CELL - 2), border_radius=5)
+        r, c = env.food
+        pygame.draw.circle(screen, FOOD, (c * CELL + CELL // 2, r * CELL + CELL // 2), CELL // 2 - 3)
+        screen.blit(font.render(f"score {score}   best {best}", True, TEXT), (8, GRID * CELL + 10))
+        pygame.display.flip()
+        clock.tick(args.fps)
+    pygame.quit()
 
-    screen.fill(BLACK)
 
-    for i, (r, c) in enumerate(env.snake):
-        color = WHITE if i == 0 else GREEN
-        pygame.draw.rect(screen, color, (c*CELL, r*CELL, CELL-1, CELL-1))
-
-    fr, fc = env.food
-    pygame.draw.rect(screen, RED, (fc*CELL, fr*CELL, CELL-1, CELL-1))
-
-    text = font.render(f"score: {int(score)}", True, GRAY)
-    screen.blit(text, (4, GRID*CELL + 10))
-
-    pygame.display.flip()
-    clock.tick(10)  # 10 fps — slow enough to watch
-
-    if done:
-        print(f"Game over. Score: {int(score)}")
-        state = env.reset()  
-        score = 0
+if __name__ == "__main__":
+    main()
